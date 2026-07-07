@@ -38,8 +38,10 @@
 #else
 
 /* Fallback mode using pthread_*() for Thread-Local-Storage usage */
-#define FLB_TLS_SET(key, val)      pthread_setspecific(key, (void *) val)
-#define FLB_TLS_GET(key)           pthread_getspecific(key)
+#define FLB_TLS_SET(key, val) \
+    (pthread_once(&key##_once, key##_init_func), pthread_setspecific(key, (void *) val))
+#define FLB_TLS_GET(key) \
+    (pthread_once(&key##_once, key##_init_func), pthread_getspecific(key))
 
 /*
  * Thread-safe idempotent initialization using pthread_once.
