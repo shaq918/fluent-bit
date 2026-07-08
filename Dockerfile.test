@@ -1,0 +1,31 @@
+FROM ubuntu:22.04 AS builder
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential cmake make gcc g++ \
+    libssl-dev libsasl2-dev libsystemd-dev \
+    flex bison pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY . /src
+WORKDIR /src/build
+
+RUN cmake .. \
+    -DFLB_RELEASE=On \
+    -DFLB_TRACE=Off \
+    -DFLB_JEMALLOC=On \
+    -DFLB_TLS=On \
+    -DFLB_SHARED_LIB=Off \
+    -DFLB_EXAMPLES=Off \
+    -DFLB_HTTP_SERVER=On \
+    -DFLB_IN_SYSTEMD=On \
+    -DFLB_OUT_KAFKA=Off \
+    -DFLB_TESTS_RUNTIME=Off \
+    -DFLB_TESTS_INTERNAL=Off \
+    && make -j$(nproc) 2>&1
+
+FROM ubuntu:22.04
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libssl3 libsasl2-2 libsystemd0 ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /src/build/bin/fluent-bit /opt/fluent-bit/bin/fluent-bit
+ENTRYPOINT ["/opt/fluent-bit/bin/fluent-bit"]
